@@ -27,8 +27,10 @@ h1{font-size:22px;margin:0 0 6px;letter-spacing:.02em}
   color:var(--ink);border-radius:999px;cursor:pointer;white-space:nowrap}
 .btn:hover{border-color:#cdbfae}
 .btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
-select,input[type=search]{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink)}
+select,input[type=search]{font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);max-width:100%}
 input[type=search]{flex:1;min-width:120px}
+/* flex-basis 而非內容寬度,否則最長的選項文字會撐寬整頁 */
+#jump{flex:1 1 180px;min-width:0;text-overflow:ellipsis}
 .rate{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)}
 .rate input{width:80px}
 
@@ -148,6 +150,7 @@ function playAll(card){
 /* ---------- render ---------- */
 const list = document.getElementById('list');
 const jump = document.getElementById('jump');
+const JUMPS = [];
 
 DATA.forEach(d=>{
   const card = document.createElement('section');
@@ -183,10 +186,11 @@ DATA.forEach(d=>{
   });
   list.appendChild(card);
 
-  const o = document.createElement('option');
-  o.value = 'p' + d.n;
-  o.textContent = String(d.n).padStart(2,'0') + '. ' + d.jaPlain + '（' + d.zh + '）';
-  jump.appendChild(o);
+  JUMPS.push({
+    id: 'p' + d.n,
+    search: card.dataset.search,
+    text: String(d.n).padStart(2,'0') + '. ' + d.zh
+  });
 });
 
 document.getElementById('foot').textContent =
@@ -213,7 +217,8 @@ bulk(document.getElementById('vocabBtn'), '.pv');
 bulk(document.getElementById('transBtn'), '.pt');
 
 jump.addEventListener('change', e=>{
-  document.getElementById(e.target.value).scrollIntoView({behavior:'smooth', block:'start'});
+  const el = e.target.value && document.getElementById(e.target.value);
+  if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
 });
 
 const rate = document.getElementById('rate'), rateVal = document.getElementById('rateVal');
@@ -221,12 +226,29 @@ rate.addEventListener('input', ()=>{ rateVal.textContent = parseFloat(rate.value
 
 document.getElementById('stopBtn').addEventListener('click', stopAll);
 
-document.getElementById('q').addEventListener('input', e=>{
-  const q = e.target.value.trim().toLowerCase();
-  document.querySelectorAll('.card').forEach(c=>{
-    c.classList.toggle('hidden', q && !c.dataset.search.includes(q));
+function rebuildJump(q){
+  const keep = jump.value;
+  jump.innerHTML = '';
+  const ph = document.createElement('option');
+  ph.value = ''; ph.textContent = '跳至篇章…';
+  jump.appendChild(ph);
+  JUMPS.forEach(j=>{
+    if(q && !j.search.includes(q)) return;
+    const o = document.createElement('option');
+    o.value = j.id; o.textContent = j.text;
+    jump.appendChild(o);
   });
-});
+  jump.value = [...jump.options].some(o=>o.value === keep) ? keep : '';
+}
+function applyFilter(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  document.querySelectorAll('.card').forEach(c=>{
+    c.classList.toggle('hidden', !!q && !c.dataset.search.includes(q));
+  });
+  rebuildJump(q);
+}
+document.getElementById('q').addEventListener('input', applyFilter);
+applyFilter();
 
 window.addEventListener('beforeunload', stopAll);
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden) stopAll(); });
