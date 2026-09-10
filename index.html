@@ -118,7 +118,7 @@ function startKeepAlive(){
     if(speechSynthesis.speaking && !speechSynthesis.paused){
       speechSynthesis.pause(); speechSynthesis.resume();
     }
-  }, 9000);
+  }, 5000);
 }
 function stopKeepAlive(){ if(keepAlive){ clearInterval(keepAlive); keepAlive = null; } }
 
@@ -137,12 +137,12 @@ function speak(text, el, onend){
 }
 
 function playOne(text, el){
-  unlock(); stopAll(); startKeepAlive();
+  stopAll(); unlock(); startKeepAlive();
   speak(text, el, ()=>stopKeepAlive());
 }
 
 function playAll(card){
-  unlock(); stopAll(); startKeepAlive();
+  stopAll(); unlock(); startKeepAlive();
   const els = [...card.querySelectorAll('.s')];
   const token = {}; current = token;
   (function next(i){
