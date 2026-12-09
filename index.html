@@ -63,6 +63,11 @@ input[type=search]{flex:1;min-width:120px}
 .u.mk{background:#d4f2d2;border-radius:2px}
 .s.playing .u.mk{background:transparent}
 .u.dg{background:#d4f2d2}.u.dgx{background:transparent}
+.u.cpa{background:#fce9b8;border-radius:2px}
+.cptoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:flex;gap:14px;align-items:center;
+  background:#2b2824;color:#fff;font-size:14px;padding:10px 16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100% - 32px)}
+.cptoast[hidden]{display:none}
+.cptoast a{color:#ffd58a;font-weight:600;text-decoration:none;white-space:nowrap}
 ruby rt{font-size:.5em;color:var(--sub);font-weight:400;letter-spacing:0}
 body.nofuri ruby rt{visibility:hidden}
 body.nofuri ruby{ruby-position:over}
@@ -275,6 +280,74 @@ function bindMarks(card){
   syncMarkBtn(card);
 }
 
+/* 複製一段：按「複製」→ 點起點字 → 點終點字 → 複製其間的文字（不含假名），可再開 Google 翻譯 */
+let cp = null;   // {card, a}
+function cpLabel(card){
+  const btn = card.querySelector('.cpb'), on = cp && cp.card === card;
+  btn.classList.toggle('on', !!on);
+  btn.textContent = !on ? '📋 複製' : cp.a == null ? '點選起點字…' : '點選終點字…';
+}
+function clearCopy(){
+  if(!cp) return;
+  const card = cp.card; cp = null;
+  card.querySelectorAll('.u.cpa').forEach(u=>u.classList.remove('cpa'));
+  cpLabel(card);
+}
+function toggleCopy(card){
+  const was = cp && cp.card === card;
+  clearCopy();
+  if(was) return;
+  cp = {card, a:null}; cpLabel(card);
+}
+function unitText(u){
+  const c = u.cloneNode(true);
+  c.querySelectorAll('rt,rp').forEach(x=>x.remove());
+  return c.textContent;
+}
+function copyText(text){
+  if(navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); } finally { ta.remove(); }
+  return Promise.resolve();
+}
+let cpTimer = null;
+function cpToast(text){
+  let t = document.querySelector('.cptoast');
+  if(!t){ t = document.createElement('div'); t.className = 'cptoast'; document.body.appendChild(t); }
+  const url = 'https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=' + encodeURIComponent(text);
+  t.innerHTML = '<span>已複製 ' + [...text.replace(/\n/g,'')].length + ' 字</span><a target="_blank" rel="noopener" href="' + url + '">Google 翻譯</a>';
+  t.hidden = false;
+  clearTimeout(cpTimer); cpTimer = setTimeout(()=>{ t.hidden = true; }, 8000);
+}
+function pickCopy(card, u){
+  if(cp.a == null){ cp.a = u; u.classList.add('cpa'); cpLabel(card); return; }
+  const units = [...card.querySelectorAll('.u')];
+  let i = units.indexOf(cp.a), j = units.indexOf(u);
+  if(i > j) [i, j] = [j, i];
+  let text = '', prevTurn;
+  units.slice(i, j+1).forEach((x, k)=>{
+    const turn = x.closest('.turn');
+    if(k && turn !== prevTurn) text += '\n';   // 換說話者就換行
+    prevTurn = turn;
+    text += unitText(x);
+  });
+  clearCopy();
+  if(!text.trim()) return;
+  copyText(text).then(()=>cpToast(text), ()=>cpToast(text));
+}
+function bindCopy(card, sel){
+  card.querySelector('.cpb').addEventListener('click', ()=>toggleCopy(card));
+  /* 複製模式中點字不朗讀，改成選起訖 */
+  card.querySelector(sel).addEventListener('click', e=>{
+    if(!cp || cp.card !== card) return;
+    e.stopPropagation();
+    const u = e.target.closest('.u');
+    if(u) pickCopy(card, u);
+  }, true);
+}
+
 function playOne(text, el){
   stopAll(); unlock(); startKeepAlive();
   speak(text, el, ()=>stopKeepAlive());
@@ -313,6 +386,7 @@ DATA.forEach(d=>{
     '<div class="tools">' +
       '<button class="btn play">▶ 全文朗讀</button>' +
       '<button class="btn rpb">🔁 段落重複</button>' +
+      '<button class="btn cpb">📋 複製</button>' +
       '<button class="btn mkclr" hidden>清除重點</button>' +
       (d.gram ? '<button class="btn tg">文法</button>' : '') +
       '<button class="btn tv">單字</button>' +
@@ -335,6 +409,7 @@ DATA.forEach(d=>{
   card.querySelector('.play').addEventListener('click', ()=>playAll(card));
   card.querySelector('.rpb').addEventListener('click', ()=>toggleRepeat(card));
   bindMarks(card);
+  bindCopy(card, '.body');
   if(d.gram) card.querySelector('.tg').addEventListener('click', e=>{
     card.querySelector('.pg').classList.toggle('show'); e.target.classList.toggle('on');
   });
