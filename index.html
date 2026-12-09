@@ -58,6 +58,11 @@ input[type=search]{flex:1;min-width:120px}
 .s.playing{background:#fde9c8;box-shadow:0 0 0 2px #fde9c8}
 .s.rp{background:#e3ecf7}
 .card.picking .s{outline:1px dashed #9db6d6;outline-offset:1px}
+/* 長按標示的重點（淡綠底）；長按時不跳出系統選字選單 */
+.body .s{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.u.mk{background:#d4f2d2;border-radius:2px}
+.s.playing .u.mk{background:transparent}
+.u.dg{background:#d4f2d2}.u.dgx{background:transparent}
 ruby rt{font-size:.5em;color:var(--sub);font-weight:400;letter-spacing:0}
 body.nofuri ruby rt{visibility:hidden}
 body.nofuri ruby{ruby-position:over}
@@ -186,6 +191,89 @@ function speak(text, el, onend){
   speechSynthesis.speak(u);
 }
 
+/* 重點標示：長按本文的字切換淡綠底（有假名的詞整個算一格），存在 localStorage */
+const MARK_KEY = 'reading-marks-v1';
+let MARKS = new Set();
+try { MARKS = new Set(JSON.parse(localStorage.getItem(MARK_KEY) || '[]')); } catch(e) {}
+function saveMarks(){ try { localStorage.setItem(MARK_KEY, JSON.stringify([...MARKS])); } catch(e) {} }
+/* 把一句的 ruby HTML 拆成可標示的單位：<ruby>…</ruby> 一格，其餘每個字一格 */
+function markUnits(html, n, si){
+  let out = '', k = 0;
+  const re = /<ruby>[\s\S]*?<\/ruby>|&[a-z#0-9]+;|[\s\S]/gu;
+  let m;
+  while((m = re.exec(html))){
+    const key = n + ':' + si + ':' + (k++);
+    out += '<span class="u' + (MARKS.has(key) ? ' mk' : '') + '" data-k="' + key + '">' + m[0] + '</span>';
+  }
+  return out;
+}
+function syncMarkBtn(card){
+  const c = card.querySelectorAll('.u.mk').length, b = card.querySelector('.mkclr');
+  b.hidden = !c; b.textContent = '清除重點（' + c + '）';
+}
+function bindMarks(card){
+  /* 按住約半秒進入選取；不放開繼續拖曳可一次選多個字，放開時套用。
+     起點原本沒標示 → 這次是加上標示；原本已標示 → 這次是取消。 */
+  let timer = null, fired = false, sx = 0, sy = 0, drag = null;
+  const body = card.querySelector('.body');
+  const paint = ()=>{
+    const lo = Math.min(drag.a, drag.b), hi = Math.max(drag.a, drag.b);
+    drag.units.forEach((u, i)=>{
+      const on = i >= lo && i <= hi;
+      u.classList.toggle('dg', on && drag.add);
+      u.classList.toggle('dgx', on && !drag.add);
+    });
+  };
+  body.addEventListener('pointerdown', e=>{
+    const u = e.target.closest('.u'); if(!u) return;
+    fired = false; sx = e.clientX; sy = e.clientY;
+    clearTimeout(timer);
+    timer = setTimeout(()=>{
+      fired = true;
+      const units = [...body.querySelectorAll('.u')], i = units.indexOf(u);
+      drag = {units, a:i, b:i, add:!u.classList.contains('mk')};
+      paint();
+      if(navigator.vibrate) navigator.vibrate(15);
+    }, 450);
+  });
+  body.addEventListener('pointermove', e=>{
+    if(drag){
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      const u = el && el.closest('.u');
+      const i = u ? drag.units.indexOf(u) : -1;
+      if(i >= 0 && i !== drag.b){ drag.b = i; paint(); }
+      return;
+    }
+    if(Math.abs(e.clientX-sx) + Math.abs(e.clientY-sy) > 10) clearTimeout(timer);
+  });
+  /* 選取中不讓頁面跟著捲動 */
+  body.addEventListener('touchmove', e=>{ if(drag) e.preventDefault(); }, {passive:false});
+  const finish = ()=>{
+    clearTimeout(timer);
+    if(!drag) return;
+    const lo = Math.min(drag.a, drag.b), hi = Math.max(drag.a, drag.b);
+    drag.units.forEach((u, i)=>{
+      u.classList.remove('dg', 'dgx');
+      if(i < lo || i > hi) return;
+      const k = u.dataset.k;
+      if(drag.add){ MARKS.add(k); u.classList.add('mk'); } else { MARKS.delete(k); u.classList.remove('mk'); }
+    });
+    drag = null;
+    saveMarks(); syncMarkBtn(card);
+  };
+  body.addEventListener('pointerup', finish);
+  body.addEventListener('pointercancel', finish);
+  window.addEventListener('pointerup', ()=>{ if(drag) finish(); });
+  body.addEventListener('contextmenu', e=>e.preventDefault());
+  /* 長按後放開時不要再觸發朗讀 */
+  body.addEventListener('click', e=>{ if(fired){ e.stopPropagation(); fired = false; } }, true);
+  card.querySelector('.mkclr').addEventListener('click', ()=>{
+    card.querySelectorAll('.u.mk').forEach(u=>{ MARKS.delete(u.dataset.k); u.classList.remove('mk'); });
+    saveMarks(); syncMarkBtn(card);
+  });
+  syncMarkBtn(card);
+}
+
 function playOne(text, el){
   stopAll(); unlock(); startKeepAlive();
   speak(text, el, ()=>stopKeepAlive());
@@ -221,12 +309,13 @@ DATA.forEach(d=>{
       '<span class="lvl ' + d.level + '">' + d.level + '</span>' + d.ja +
       ' <span class="zh-title">' + d.zh + '</span></h2>' +
     '<p class="meta">' + d.level + '・' + d.len + ' 字・' + d.sents.length + ' 句</p>' +
-    '<div class="body">' + d.sents.map(s =>
-        '<span class="s" data-t="' + s.plain.replace(/"/g,'&quot;') + '">' + s.ruby + '</span>'
+    '<div class="body">' + d.sents.map((s, si) =>
+        '<span class="s" data-t="' + s.plain.replace(/"/g,'&quot;') + '">' + markUnits(s.ruby, d.n, si) + '</span>'
       ).join('') + '</div>' +
     '<div class="tools">' +
       '<button class="btn play">▶ 全文朗讀</button>' +
       '<button class="btn rpb">🔁 段落重複</button>' +
+      '<button class="btn mkclr" hidden>清除重點</button>' +
       (d.gram ? '<button class="btn tg">文法</button>' : '') +
       '<button class="btn tv">單字</button>' +
       '<button class="btn tt">中譯</button>' +
@@ -244,6 +333,7 @@ DATA.forEach(d=>{
   });
   card.querySelector('.play').addEventListener('click', ()=>playAll(card));
   card.querySelector('.rpb').addEventListener('click', ()=>toggleRepeat(card));
+  bindMarks(card);
   if(d.gram) card.querySelector('.tg').addEventListener('click', e=>{
     card.querySelector('.pg').classList.toggle('show'); e.target.classList.toggle('on');
   });
