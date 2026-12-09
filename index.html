@@ -50,7 +50,7 @@ input[type=search]{flex:1;min-width:120px}
 .lvl.N2{color:var(--n2);background:var(--n2bg)}
 .lvl.N1{color:var(--n1);background:var(--n1bg)}
 .zh-title{color:var(--sub);font-size:13px;font-weight:400}
-.meta{color:var(--sub);font-size:12px;margin:2px 0 14px}
+.meta{color:var(--sub);font-size:12px;margin:2px 0 12px}
 
 .body{font-size:calc(19px * var(--ex-scale,1));line-height:2.5;letter-spacing:.01em}
 .s{cursor:pointer;border-radius:4px;transition:background .15s}
@@ -67,7 +67,8 @@ ruby rt{font-size:.5em;color:var(--sub);font-weight:400;letter-spacing:0}
 body.nofuri ruby rt{visibility:hidden}
 body.nofuri ruby{ruby-position:over}
 
-.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px dashed var(--line)}
+.card>.body{margin-top:14px}
 .panel{display:none;margin-top:14px;padding:14px;background:#fbf8f4;border:1px solid var(--line);border-radius:10px;font-size:14px}
 .panel.show{display:block}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -309,9 +310,6 @@ DATA.forEach(d=>{
       '<span class="lvl ' + d.level + '">' + d.level + '</span>' + d.ja +
       ' <span class="zh-title">' + d.zh + '</span></h2>' +
     '<p class="meta">' + d.level + '・' + d.len + ' 字・' + d.sents.length + ' 句</p>' +
-    '<div class="body">' + d.sents.map((s, si) =>
-        '<span class="s" data-t="' + s.plain.replace(/"/g,'&quot;') + '">' + markUnits(s.ruby, d.n, si) + '</span>'
-      ).join('') + '</div>' +
     '<div class="tools">' +
       '<button class="btn play">▶ 全文朗讀</button>' +
       '<button class="btn rpb">🔁 段落重複</button>' +
@@ -324,7 +322,10 @@ DATA.forEach(d=>{
     '<div class="panel pv"><table><thead><tr><th>單字</th><th>讀音</th><th>中文</th></tr></thead><tbody>' +
       d.vocab.map(v=>'<tr><td>'+v[0]+'</td><td>'+v[1]+'</td><td>'+v[2]+'</td></tr>').join('') +
     '</tbody></table></div>' +
-    '<div class="panel pt"><div class="trans">' + d.trans + '</div></div>';
+    '<div class="panel pt"><div class="trans">' + d.trans + '</div></div>' +
+    '<div class="body">' + d.sents.map((s, si) =>
+        '<span class="s" data-t="' + s.plain.replace(/"/g,'&quot;') + '">' + markUnits(s.ruby, d.n, si) + '</span>'
+      ).join('') + '</div>';
 
   card.querySelectorAll('.s').forEach(el=>{
     el.addEventListener('click', ()=>{
