@@ -215,7 +215,7 @@ function markUnits(html, n, si){
 }
 function syncMarkBtn(card){
   const c = card.querySelectorAll('.u.mk').length, b = card.querySelector('.mkclr');
-  b.hidden = !c; b.textContent = '清除重點（' + c + '）';
+  b.hidden = !c; b.textContent = '清除重點';
 }
 function bindMarks(card){
   /* 按住約半秒進入選取；不放開繼續拖曳可一次選多個字，放開時套用。
