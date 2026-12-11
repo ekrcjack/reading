@@ -67,7 +67,9 @@ input[type=search]{flex:1;min-width:120px}
 .cptoast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;display:flex;gap:14px;align-items:center;
   background:#2b2824;color:#fff;font-size:14px;padding:10px 16px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:calc(100% - 32px)}
 .cptoast[hidden]{display:none}
+.cptoast{flex-wrap:wrap;justify-content:center}
 .cptoast a{color:#ffd58a;font-weight:600;text-decoration:none;white-space:nowrap}
+.cptoast .x{background:none;border:0;color:#aaa;font-size:18px;line-height:1;cursor:pointer;padding:0 0 0 4px}
 ruby rt{font-size:.5em;color:var(--sub);font-weight:400;letter-spacing:0}
 body.nofuri ruby rt{visibility:hidden}
 body.nofuri ruby{ruby-position:over}
@@ -316,10 +318,18 @@ let cpTimer = null;
 function cpToast(text){
   let t = document.querySelector('.cptoast');
   if(!t){ t = document.createElement('div'); t.className = 'cptoast'; document.body.appendChild(t); }
-  const url = 'https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=' + encodeURIComponent(text);
-  t.innerHTML = '<span>已複製 ' + [...text.replace(/\n/g,'')].length + ' 字</span><a target="_blank" rel="noopener" href="' + url + '">Google 翻譯</a>';
+  const q = encodeURIComponent(text);
+  const ask = encodeURIComponent('請用繁體中文解釋以下日文：逐句翻譯，標出漢字讀音，並說明重要單字與文法。\n\n' + text);
+  const a = (href, label)=>'<a target="_blank" rel="noopener" href="' + href + '">' + label + '</a>';
+  t.innerHTML = '<span>已複製 ' + [...text.replace(/\n/g,'')].length + ' 字</span>' +
+    a('https://translate.google.com/?sl=ja&tl=zh-TW&op=translate&text=' + q, 'Google 翻譯') +
+    a('https://www.google.com/search?hl=zh-TW&q=' + q + encodeURIComponent(' 意思'), 'Google 字典') +
+    a('https://chatgpt.com/?q=' + ask, 'ChatGPT') +
+    '<button class="x" aria-label="關閉">×</button>';
+  t.querySelector('.x').onclick = ()=>{ t.hidden = true; };
+  t.querySelectorAll('a').forEach(x=>x.addEventListener('click', ()=>{ t.hidden = true; }));
   t.hidden = false;
-  clearTimeout(cpTimer); cpTimer = setTimeout(()=>{ t.hidden = true; }, 8000);
+  clearTimeout(cpTimer); cpTimer = setTimeout(()=>{ t.hidden = true; }, 15000);
 }
 function pickCopy(card, u){
   if(cp.a == null){ cp.a = u; u.classList.add('cpa'); cpLabel(card); return; }
